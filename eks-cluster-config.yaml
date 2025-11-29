@@ -1,0 +1,67 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: profai-cluster
+  region: us-east-1
+  version: "1.28"
+
+# VPC Configuration
+vpc:
+  cidr: 10.0.0.0/16
+  nat:
+    gateway: Single  # Use Single for cost savings, HighlyAvailable for production
+
+# IAM Configuration
+iam:
+  withOIDC: true
+
+# Node Groups
+nodeGroups:
+  # API Node Group (lightweight)
+  - name: api-nodes
+    instanceType: t3.large
+    minSize: 3
+    maxSize: 10
+    desiredCapacity: 3
+    volumeSize: 50
+    privateNetworking: true
+    labels:
+      role: api
+    tags:
+      nodegroup-role: api
+    iam:
+      withAddonPolicies:
+        autoScaler: true
+        cloudWatch: true
+        ebs: true
+
+  # Worker Node Group (heavy processing)
+  - name: worker-nodes
+    instanceType: t3.xlarge
+    minSize: 3
+    maxSize: 20
+    desiredCapacity: 5
+    volumeSize: 100
+    privateNetworking: true
+    labels:
+      role: worker
+    tags:
+      nodegroup-role: worker
+    iam:
+      withAddonPolicies:
+        autoScaler: true
+        cloudWatch: true
+        ebs: true
+
+# Addons
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+
+# CloudWatch Logging
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit", "authenticator", "controllerManager", "scheduler"]

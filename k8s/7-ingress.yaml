@@ -1,0 +1,66 @@
+# Ingress - HTTP/HTTPS routing rules
+# Routes external traffic to your services based on URL paths
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: profai-ingress
+  namespace: profai
+  labels:
+    app: profai
+  annotations:
+    # AWS ALB Ingress Controller annotations
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    
+    # WebSocket support
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/success-codes: "200"
+    
+    # Request size limits (for PDF uploads)
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
+    
+spec:
+  rules:
+  # Main HTTP traffic
+  - http:
+      paths:
+      # API routes
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: profai-service
+            port:
+              number: 5001
+      
+      # Static files and web interface
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: profai-service
+            port:
+              number: 5001
+      
+      # WebSocket route
+      - path: /ws
+        pathType: Prefix
+        backend:
+          service:
+            name: profai-service
+            port:
+              number: 8765
+  
+  # Uncomment for HTTPS support
+  # tls:
+  # - hosts:
+  #   - profai.yourdomain.com
+  #   secretName: profai-tls-secret  # Create this secret with your TLS cert
+
+---
+# For local testing without a domain, you can also access via LoadBalancer IP directly
+# kubectl get svc profai-loadbalancer -n profai
